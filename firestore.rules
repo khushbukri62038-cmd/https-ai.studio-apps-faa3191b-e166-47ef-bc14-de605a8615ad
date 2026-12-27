@@ -1,0 +1,480 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'khushbu.kri.62038@gmail.com' &&
+          request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUrl(url) {
+      return url is string && url.size() <= 500 &&
+        (url.size() == 0 || url.matches('^https?://.*'));
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['BPSC', 'UPSC', 'BIHAR_POLICE', 'SSC', 'RRB_NTPC', 'BSSC', 'BIHAR_TEACHER'];
+    }
+
+    function isValidSubject(sub) {
+      return sub in ['GENERAL_STUDIES', 'HISTORY', 'GEOGRAPHY', 'POLITY', 'ECONOMICS', 'SCIENCE', 'BIHAR_GK', 'CURRENT_AFFAIRS', 'ALL_SUBJECTS'];
+    }
+
+    function isValidBatchType(bt) {
+      return bt in ['PRELIMS', 'MAINS', 'FOUNDATION', 'CURRENT_AFFAIRS', 'SUBJECT_WISE'];
+    }
+
+    function isValidMaterialType(mt) {
+      return mt in ['NOTES', 'PDF', 'PYQ', 'PRACTICE_SET', 'CURRENT_AFFAIRS'];
+    }
+
+    function isValidTestType(tt) {
+      return tt in ['DAILY_MCQ', 'CHAPTER_WISE', 'SUBJECT_WISE', 'MOCK_50', 'MOCK_100'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        isValidCategory(data.targetExam) &&
+        data.language in ['HI', 'EN'] &&
+        data.role in ['STUDENT', 'ADMIN'];
+    }
+
+    function isValidCourse(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.titleHi is string && data.titleHi.size() >= 1 && data.titleHi.size() <= 140 &&
+        isValidCategory(data.category) &&
+        isValidBatchType(data.batchType) &&
+        isValidSubject(data.subject) &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1200 &&
+        data.instructorName is string && data.instructorName.size() >= 2 && data.instructorName.size() <= 80 &&
+        data.priceInr is int && data.priceInr >= 0 && data.priceInr <= 100000 &&
+        data.originalPriceInr is int && data.originalPriceInr >= 0 && data.originalPriceInr <= 200000 &&
+        data.durationLabel is string && data.durationLabel.size() >= 1 && data.durationLabel.size() <= 40 &&
+        data.lessonCount is int && data.lessonCount >= 0 && data.lessonCount <= 1000 &&
+        data.testCount is int && data.testCount >= 0 && data.testCount <= 500 &&
+        data.popular is bool &&
+        data.published is bool &&
+        data.imageKey in ['bpsc', 'gs'] &&
+        data.syllabusHighlights is list && data.syllabusHighlights.size() <= 10 &&
+        (data.syllabusHighlights.size() == 0 || data.syllabusHighlights[0] is string);
+    }
+
+    function isValidLesson(data) {
+      return data.courseId is string && isValidId(data.courseId) &&
+        data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 500 &&
+        data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 120 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+        data.videoType in ['LIVE', 'RECORDED'] &&
+        isValidUrl(data.videoUrl) &&
+        data.scheduledLabel is string && data.scheduledLabel.size() <= 80 &&
+        data.freePreview is bool &&
+        data.published is bool;
+    }
+
+    function isValidStudyMaterial(data) {
+      return data.courseId is string && data.courseId.size() <= 128 &&
+        isValidCategory(data.category) &&
+        isValidSubject(data.subject) &&
+        isValidMaterialType(data.materialType) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 800 &&
+        data.pages is int && data.pages >= 1 && data.pages <= 2000 &&
+        isValidUrl(data.resourceUrl) &&
+        data.freeAccess is bool &&
+        data.published is bool;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 1000 &&
+        data.tag in ['EXAM_UPDATE', 'NEW_BATCH', 'TEST_SERIES', 'FREE_CLASS', 'RESULT'] &&
+        data.published is bool;
+    }
+
+    function isValidMockTest(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        isValidCategory(data.category) &&
+        isValidSubject(data.subject) &&
+        isValidTestType(data.testType) &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300 &&
+        data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 200 &&
+        data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 1000 &&
+        (data.negativeMarking is int || data.negativeMarking is float) &&
+        data.negativeMarking >= 0 && data.negativeMarking <= 5 &&
+        data.freeAccess is bool &&
+        data.published is bool;
+    }
+
+    function isValidTestQuestion(data) {
+      return data.testId is string && isValidId(data.testId) &&
+        data.questionOrder is int && data.questionOrder >= 1 && data.questionOrder <= 300 &&
+        data.questionText is string && data.questionText.size() >= 2 && data.questionText.size() <= 600 &&
+        data.questionTextHi is string && data.questionTextHi.size() <= 600 &&
+        data.options is list && data.options.size() == 4 &&
+        data.options[0] is string && data.options[1] is string &&
+        data.options[2] is string && data.options[3] is string &&
+        data.correctOptionIndex is int && data.correctOptionIndex >= 0 && data.correctOptionIndex <= 3 &&
+        data.explanation is string && data.explanation.size() <= 800 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.published is bool;
+    }
+
+    function isValidEnrollment(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.courseId is string && isValidId(data.courseId) &&
+        data.courseTitle is string && data.courseTitle.size() >= 1 && data.courseTitle.size() <= 140 &&
+        data.accessType in ['FREE', 'PAID_VERIFIED'] &&
+        data.paymentOrderId is string && data.paymentOrderId.size() <= 128 &&
+        data.completedLessons is list && data.completedLessons.size() <= 200 &&
+        (data.completedLessons.size() == 0 || data.completedLessons[0] is string) &&
+        data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100;
+    }
+
+    function isValidSavedNote(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.materialId is string && isValidId(data.materialId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        isValidMaterialType(data.materialType) &&
+        isValidCategory(data.category);
+    }
+
+    function isValidTestAttempt(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.testId is string && isValidId(data.testId) &&
+        data.testTitle is string && data.testTitle.size() >= 1 && data.testTitle.size() <= 140 &&
+        isValidCategory(data.category) &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+        data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= data.totalQuestions &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions &&
+        data.incorrectCount is int && data.incorrectCount >= 0 && data.incorrectCount <= data.totalQuestions &&
+        data.unansweredCount is int && data.unansweredCount >= 0 && data.unansweredCount <= data.totalQuestions &&
+        (data.score is int || data.score is float) &&
+        data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 1000 &&
+        data.accuracyPercent is int && data.accuracyPercent >= 0 && data.accuracyPercent <= 100 &&
+        data.timeTakenSeconds is int && data.timeTakenSeconds >= 0 && data.timeTakenSeconds <= 36000 &&
+        data.selectedAnswers is list && data.selectedAnswers.size() <= 200 &&
+        (data.selectedAnswers.size() == 0 || data.selectedAnswers[0] is int);
+    }
+
+    function isValidPaymentOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160 &&
+        data.courseId is string && isValidId(data.courseId) &&
+        data.courseTitle is string && data.courseTitle.size() >= 1 && data.courseTitle.size() <= 140 &&
+        data.amountInr is int && data.amountInr > 0 && data.amountInr <= 100000 &&
+        data.gatewayRef is string && data.gatewayRef.size() <= 128 &&
+        data.status in ['PENDING_GATEWAY_VERIFICATION', 'VERIFIED', 'CANCELLED'];
+    }
+
+    // --- Admin Marker Collection ---
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // --- User Profiles (PII Isolated) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().userId == userId &&
+        incoming().role == 'STUDENT' &&
+        incoming().keys().hasAll(['userId', 'displayName', 'email', 'targetExam', 'language', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'targetExam', 'language', 'role', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        (
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'targetExam', 'language', 'updatedAt'])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'targetExam', 'language', 'role', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // --- Student Enrollments ---
+      match /enrollments/{courseId} {
+        allow get: if isValidId(userId) && isValidId(courseId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(courseId) &&
+          isValidEnrollment(incoming()) &&
+          incoming().userId == userId &&
+          incoming().courseId == courseId &&
+          incoming().keys().hasAll(['userId', 'courseId', 'courseTitle', 'accessType', 'paymentOrderId', 'completedLessons', 'progressPercent', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'courseId', 'courseTitle', 'accessType', 'paymentOrderId', 'completedLessons', 'progressPercent', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          exists(/databases/$(database)/documents/courses/$(courseId)) &&
+          (
+            (isOwner(userId) &&
+              incoming().accessType == 'FREE' &&
+              incoming().paymentOrderId == '' &&
+              get(/databases/$(database)/documents/courses/$(courseId)).data.priceInr == 0) ||
+            (isAdmin() && incoming().accessType in ['FREE', 'PAID_VERIFIED'])
+          );
+
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(courseId) &&
+          isValidEnrollment(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().courseId == existing().courseId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          (
+            (isOwner(userId) &&
+              incoming().accessType == existing().accessType &&
+              incoming().paymentOrderId == existing().paymentOrderId &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['completedLessons', 'progressPercent', 'updatedAt'])) ||
+            (isAdmin() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['courseTitle', 'accessType', 'paymentOrderId', 'completedLessons', 'progressPercent', 'updatedAt']))
+          );
+
+        allow delete: if isValidId(userId) && isValidId(courseId) && isAdmin();
+      }
+
+      // --- Student Saved Notes ---
+      match /saved_notes/{materialId} {
+        allow get: if isValidId(userId) && isValidId(materialId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(materialId) &&
+          isOwner(userId) &&
+          isValidSavedNote(incoming()) &&
+          incoming().userId == userId &&
+          incoming().materialId == materialId &&
+          incoming().keys().hasAll(['userId', 'materialId', 'title', 'materialType', 'category', 'savedAt']) &&
+          incoming().keys().hasOnly(['userId', 'materialId', 'title', 'materialType', 'category', 'savedAt']) &&
+          isValidTimestamp(incoming().savedAt) &&
+          exists(/databases/$(database)/documents/materials/$(materialId));
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(materialId) && (isOwner(userId) || isAdmin());
+      }
+
+      // --- Student Test Attempts (Immutable Result History) ---
+      match /test_attempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(attemptId) &&
+          isOwner(userId) &&
+          isValidTestAttempt(incoming()) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'testId', 'testTitle', 'category', 'totalQuestions', 'answeredCount', 'correctCount', 'incorrectCount', 'unansweredCount', 'score', 'totalMarks', 'accuracyPercent', 'timeTakenSeconds', 'selectedAnswers', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'testId', 'testTitle', 'category', 'totalQuestions', 'answeredCount', 'correctCount', 'incorrectCount', 'unansweredCount', 'score', 'totalMarks', 'accuracyPercent', 'timeTakenSeconds', 'selectedAnswers', 'createdAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          exists(/databases/$(database)/documents/tests/$(incoming().testId));
+
+        allow update: if isValidId(userId) && isValidId(attemptId) && isValidTestAttempt(incoming()) && isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt;
+
+        allow delete: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- Courses Catalog ---
+    match /courses/{courseId} {
+      allow get: if isSignedIn() && isValidId(courseId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(courseId) && isValidCourse(incoming()) && isAdmin() &&
+        incoming().keys().hasAll(['title', 'titleHi', 'category', 'batchType', 'subject', 'description', 'instructorName', 'priceInr', 'originalPriceInr', 'durationLabel', 'lessonCount', 'testCount', 'popular', 'published', 'imageKey', 'syllabusHighlights', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'titleHi', 'category', 'batchType', 'subject', 'description', 'instructorName', 'priceInr', 'originalPriceInr', 'durationLabel', 'lessonCount', 'testCount', 'popular', 'published', 'imageKey', 'syllabusHighlights', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() && isValidId(courseId) && isValidCourse(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleHi', 'category', 'batchType', 'subject', 'description', 'instructorName', 'priceInr', 'originalPriceInr', 'durationLabel', 'lessonCount', 'testCount', 'popular', 'published', 'imageKey', 'syllabusHighlights', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(courseId) && isAdmin();
+    }
+
+    // --- Video Lessons ---
+    match /lessons/{lessonId} {
+      allow get: if isSignedIn() && isValidId(lessonId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(lessonId) && isValidLesson(incoming()) && isAdmin() &&
+        incoming().keys().hasAll(['courseId', 'chapterNumber', 'chapterTitle', 'title', 'durationMinutes', 'videoType', 'videoUrl', 'scheduledLabel', 'freePreview', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['courseId', 'chapterNumber', 'chapterTitle', 'title', 'durationMinutes', 'videoType', 'videoUrl', 'scheduledLabel', 'freePreview', 'published', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        exists(/databases/$(database)/documents/courses/$(incoming().courseId));
+
+      allow update: if isSignedIn() && isValidId(lessonId) && isValidLesson(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['courseId', 'chapterNumber', 'chapterTitle', 'title', 'durationMinutes', 'videoType', 'videoUrl', 'scheduledLabel', 'freePreview', 'published', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(lessonId) && isAdmin();
+    }
+
+    // --- Study Materials ---
+    match /materials/{materialId} {
+      allow get: if isSignedIn() && isValidId(materialId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(materialId) && isValidStudyMaterial(incoming()) && isAdmin() &&
+        incoming().keys().hasAll(['courseId', 'category', 'subject', 'materialType', 'title', 'summary', 'pages', 'resourceUrl', 'freeAccess', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['courseId', 'category', 'subject', 'materialType', 'title', 'summary', 'pages', 'resourceUrl', 'freeAccess', 'published', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() && isValidId(materialId) && isValidStudyMaterial(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['courseId', 'category', 'subject', 'materialType', 'title', 'summary', 'pages', 'resourceUrl', 'freeAccess', 'published', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(materialId) && isAdmin();
+    }
+
+    // --- Announcements ---
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(announcementId) && isValidAnnouncement(incoming()) && isAdmin() &&
+        incoming().keys().hasAll(['title', 'body', 'tag', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'body', 'tag', 'published', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() && isValidId(announcementId) && isValidAnnouncement(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'tag', 'published', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(announcementId) && isAdmin();
+    }
+
+    // --- Mock Tests ---
+    match /tests/{testId} {
+      allow get: if isSignedIn() && isValidId(testId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(testId) && isValidMockTest(incoming()) && isAdmin() &&
+        incoming().keys().hasAll(['title', 'category', 'subject', 'testType', 'durationMinutes', 'questionCount', 'totalMarks', 'negativeMarking', 'freeAccess', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'category', 'subject', 'testType', 'durationMinutes', 'questionCount', 'totalMarks', 'negativeMarking', 'freeAccess', 'published', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() && isValidId(testId) && isValidMockTest(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'subject', 'testType', 'durationMinutes', 'questionCount', 'totalMarks', 'negativeMarking', 'freeAccess', 'published', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(testId) && isAdmin();
+    }
+
+    // --- Test Questions ---
+    match /test_questions/{questionId} {
+      allow get: if isSignedIn() && isValidId(questionId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(questionId) && isValidTestQuestion(incoming()) && isAdmin() &&
+        incoming().keys().hasAll(['testId', 'questionOrder', 'questionText', 'questionTextHi', 'options', 'correctOptionIndex', 'explanation', 'subject', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['testId', 'questionOrder', 'questionText', 'questionTextHi', 'options', 'correctOptionIndex', 'explanation', 'subject', 'published', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        exists(/databases/$(database)/documents/tests/$(incoming().testId));
+
+      allow update: if isSignedIn() && isValidId(questionId) && isValidTestQuestion(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['testId', 'questionOrder', 'questionText', 'questionTextHi', 'options', 'correctOptionIndex', 'explanation', 'subject', 'published', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(questionId) && isAdmin();
+    }
+
+    // --- Payment Orders (Strict No-Fake-Payment-Success Rules) ---
+    match /payment_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(orderId) &&
+        isValidPaymentOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING_GATEWAY_VERIFICATION' &&
+        incoming().keys().hasAll(['userId', 'userEmail', 'courseId', 'courseTitle', 'amountInr', 'gatewayRef', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'userEmail', 'courseId', 'courseTitle', 'amountInr', 'gatewayRef', 'status', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        exists(/databases/$(database)/documents/courses/$(incoming().courseId)) &&
+        get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.priceInr == incoming().amountInr;
+
+      allow update: if isSignedIn() && isValidId(orderId) &&
+        isValidPaymentOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().userEmail == existing().userEmail &&
+        incoming().courseId == existing().courseId &&
+        incoming().amountInr == existing().amountInr &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        (
+          (existing().userId == request.auth.uid &&
+            existing().status == 'PENDING_GATEWAY_VERIFICATION' &&
+            incoming().status == 'CANCELLED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'gatewayRef', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-managed marker document designating an administrator UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Verified administrator email." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student or admin profile document isolated per UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "targetExam": { "type": "string", "enum": ["BPSC", "UPSC", "BIHAR_POLICE", "SSC", "RRB_NTPC", "BSSC", "BIHAR_TEACHER"] },
+        "language": { "type": "string", "enum": ["HI", "EN"] },
+        "role": { "type": "string", "enum": ["STUDENT", "ADMIN"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "targetExam", "language", "role", "createdAt", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Competitive exam course catalog entry managed by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "titleHi": { "type": "string" },
+        "category": { "type": "string", "enum": ["BPSC", "UPSC", "BIHAR_POLICE", "SSC", "RRB_NTPC", "BSSC", "BIHAR_TEACHER"] },
+        "batchType": { "type": "string", "enum": ["PRELIMS", "MAINS", "FOUNDATION", "CURRENT_AFFAIRS", "SUBJECT_WISE"] },
+        "subject": { "type": "string", "enum": ["GENERAL_STUDIES", "HISTORY", "GEOGRAPHY", "POLITY", "ECONOMICS", "SCIENCE", "BIHAR_GK", "CURRENT_AFFAIRS", "ALL_SUBJECTS"] },
+        "description": { "type": "string" },
+        "instructorName": { "type": "string" },
+        "priceInr": { "type": "integer" },
+        "originalPriceInr": { "type": "integer" },
+        "durationLabel": { "type": "string" },
+        "lessonCount": { "type": "integer" },
+        "testCount": { "type": "integer" },
+        "popular": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "imageKey": { "type": "string", "enum": ["bpsc", "gs"] },
+        "syllabusHighlights": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "titleHi", "category", "batchType", "subject", "description", "instructorName", "priceInr", "originalPriceInr", "durationLabel", "lessonCount", "testCount", "popular", "published", "imageKey", "syllabusHighlights", "createdAt", "updatedAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Chapter-wise live or recorded video class for a course.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "chapterNumber": { "type": "integer" },
+        "chapterTitle": { "type": "string" },
+        "title": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "videoType": { "type": "string", "enum": ["LIVE", "RECORDED"] },
+        "videoUrl": { "type": "string" },
+        "scheduledLabel": { "type": "string" },
+        "freePreview": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "chapterNumber", "chapterTitle", "title", "durationMinutes", "videoType", "videoUrl", "scheduledLabel", "freePreview", "published", "createdAt", "updatedAt"]
+    },
+    "StudyMaterial": {
+      "title": "StudyMaterial",
+      "description": "Chapter-wise notes, PDFs, PYQs, practice sets, and daily current affairs.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "category": { "type": "string", "enum": ["BPSC", "UPSC", "BIHAR_POLICE", "SSC", "RRB_NTPC", "BSSC", "BIHAR_TEACHER"] },
+        "subject": { "type": "string", "enum": ["GENERAL_STUDIES", "HISTORY", "GEOGRAPHY", "POLITY", "ECONOMICS", "SCIENCE", "BIHAR_GK", "CURRENT_AFFAIRS", "ALL_SUBJECTS"] },
+        "materialType": { "type": "string", "enum": ["NOTES", "PDF", "PYQ", "PRACTICE_SET", "CURRENT_AFFAIRS"] },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "pages": { "type": "integer" },
+        "resourceUrl": { "type": "string" },
+        "freeAccess": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "category", "subject", "materialType", "title", "summary", "pages", "resourceUrl", "freeAccess", "published", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Latest exam updates, new batch notices, and test announcements.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "tag": { "type": "string", "enum": ["EXAM_UPDATE", "NEW_BATCH", "TEST_SERIES", "FREE_CLASS", "RESULT"] },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "tag", "published", "createdAt", "updatedAt"]
+    },
+    "MockTest": {
+      "title": "MockTest",
+      "description": "Online MCQ test series item metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["BPSC", "UPSC", "BIHAR_POLICE", "SSC", "RRB_NTPC", "BSSC", "BIHAR_TEACHER"] },
+        "subject": { "type": "string", "enum": ["GENERAL_STUDIES", "HISTORY", "GEOGRAPHY", "POLITY", "ECONOMICS", "SCIENCE", "BIHAR_GK", "CURRENT_AFFAIRS", "ALL_SUBJECTS"] },
+        "testType": { "type": "string", "enum": ["DAILY_MCQ", "CHAPTER_WISE", "SUBJECT_WISE", "MOCK_50", "MOCK_100"] },
+        "durationMinutes": { "type": "integer" },
+        "questionCount": { "type": "integer" },
+        "totalMarks": { "type": "integer" },
+        "negativeMarking": { "type": "number" },
+        "freeAccess": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "subject", "testType", "durationMinutes", "questionCount", "totalMarks", "negativeMarking", "freeAccess", "published", "createdAt", "updatedAt"]
+    },
+    "TestQuestion": {
+      "title": "TestQuestion",
+      "description": "Individual MCQ question belonging to a mock test.",
+      "type": "object",
+      "properties": {
+        "testId": { "type": "string" },
+        "questionOrder": { "type": "integer" },
+        "questionText": { "type": "string" },
+        "questionTextHi": { "type": "string" },
+        "options": { "type": "array" },
+        "correctOptionIndex": { "type": "integer" },
+        "explanation": { "type": "string" },
+        "subject": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["testId", "questionOrder", "questionText", "questionTextHi", "options", "correctOptionIndex", "explanation", "subject", "published", "createdAt", "updatedAt"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student enrollment and video lesson progress tracking per course.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "accessType": { "type": "string", "enum": ["FREE", "PAID_VERIFIED"] },
+        "paymentOrderId": { "type": "string" },
+        "completedLessons": { "type": "array" },
+        "progressPercent": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "courseId", "courseTitle", "accessType", "paymentOrderId", "completedLessons", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "SavedNote": {
+      "title": "SavedNote",
+      "description": "Student bookmarked/saved study note reference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "materialId": { "type": "string" },
+        "title": { "type": "string" },
+        "materialType": { "type": "string", "enum": ["NOTES", "PDF", "PYQ", "PRACTICE_SET", "CURRENT_AFFAIRS"] },
+        "category": { "type": "string", "enum": ["BPSC", "UPSC", "BIHAR_POLICE", "SSC", "RRB_NTPC", "BSSC", "BIHAR_TEACHER"] },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "materialId", "title", "materialType", "category", "savedAt"]
+    },
+    "TestAttempt": {
+      "title": "TestAttempt",
+      "description": "Immutable student test attempt with scoring and per-question analysis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "testId": { "type": "string" },
+        "testTitle": { "type": "string" },
+        "category": { "type": "string", "enum": ["BPSC", "UPSC", "BIHAR_POLICE", "SSC", "RRB_NTPC", "BSSC", "BIHAR_TEACHER"] },
+        "totalQuestions": { "type": "integer" },
+        "answeredCount": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "incorrectCount": { "type": "integer" },
+        "unansweredCount": { "type": "integer" },
+        "score": { "type": "number" },
+        "totalMarks": { "type": "integer" },
+        "accuracyPercent": { "type": "integer" },
+        "timeTakenSeconds": { "type": "integer" },
+        "selectedAnswers": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "testId", "testTitle", "category", "totalQuestions", "answeredCount", "correctCount", "incorrectCount", "unansweredCount", "score", "totalMarks", "accuracyPercent", "timeTakenSeconds", "selectedAnswers", "createdAt"]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "Pending or admin-verified course payment order without client-side fake success.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "amountInr": { "type": "integer" },
+        "gatewayRef": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_GATEWAY_VERIFICATION", "VERIFIED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "courseId", "courseTitle", "amountInr", "gatewayRef", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminMarker" }, "description": "Admin role lookup documents." },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Student profiles isolated per user UID." },
+    "/users/{userId}/enrollments/{courseId}": { "schema": { "$ref": "#/entities/Enrollment" }, "description": "Course enrollments and video lesson completion." },
+    "/users/{userId}/saved_notes/{materialId}": { "schema": { "$ref": "#/entities/SavedNote" }, "description": "Saved/downloaded study materials per student." },
+    "/users/{userId}/test_attempts/{attemptId}": { "schema": { "$ref": "#/entities/TestAttempt" }, "description": "Completed online test attempts and scoring." },
+    "/courses/{courseId}": { "schema": { "$ref": "#/entities/Course" }, "description": "Published competitive exam course catalog." },
+    "/lessons/{lessonId}": { "schema": { "$ref": "#/entities/Lesson" }, "description": "Chapter-wise video lessons linked to courses." },
+    "/materials/{materialId}": { "schema": { "$ref": "#/entities/StudyMaterial" }, "description": "Study notes, PDFs, PYQs, practice sets, current affairs." },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Latest academy announcements." },
+    "/tests/{testId}": { "schema": { "$ref": "#/entities/MockTest" }, "description": "Online mock test series metadata." },
+    "/test_questions/{questionId}": { "schema": { "$ref": "#/entities/TestQuestion" }, "description": "MCQ questions linked to mock tests." },
+    "/payment_orders/{orderId}": { "schema": { "$ref": "#/entities/PaymentOrder" }, "description": "Course payment orders awaiting gateway/admin verification." }
+  }
+}

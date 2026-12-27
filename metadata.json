@@ -1,0 +1,6 @@
+{
+  "name": "Khushbu Study Academy",
+  "description": "Indian competitive exam preparation platform for BPSC, UPSC, SSC, Railway RRB NTPC, Bihar Police, BSSC, and Bihar Teacher Exams with Hindi-first navigation, video classes, study notes, and online mock tests.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
